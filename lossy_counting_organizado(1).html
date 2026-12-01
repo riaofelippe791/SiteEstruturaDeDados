@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+  <title>
+   Lossy Counting: itens frequentes em streams
+  </title>
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&amp;family=Fira+Sans:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+  <style>
+   :root{--bg:#fff;color-scheme:light;--grid:#d9e5f0;--ink:#1b2a4a;--muted:#55627c;--blue:#1f4fd8;--red:#c8372d;--hl:#fff1a0;--panel:#fff;--line:#c3d1e2;--code:#f2f5f9;--ok:#1a7f4b;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.65 "Fira Sans",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:40px 24px 80px 48px;position:relative}
+main::before{content:"";position:absolute;left:22px;top:0;bottom:0;width:2px;background:var(--red);opacity:.45}
+h1{font-size:clamp(30px,6vw,46px);line-height:1.1;margin:0 0 6px;letter-spacing:-.02em}
+h2{font-size:clamp(22px,3.5vw,27px);margin:48px 0 12px;line-height:1.2;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:18px;margin:22px 0 6px}
+p{margin:10px 0;max-width:68ch}
+.sub{color:var(--muted);margin:0 0 22px}
+code,pre,.mono{font-family:"Fira Code",ui-monospace,Menlo,Consolas,monospace}
+code{background:var(--code);padding:1px 5px;border-radius:3px;font-size:.88em}
+.box{background:var(--panel);border:1px solid var(--line);padding:clamp(12px,3vw,20px);margin:16px 0;border-radius:8px;box-shadow:0 2px 8px rgba(27,42,74,.035)}
+.hl{background:var(--hl);padding:0 3px}
+ul{padding-left:20px;max-width:68ch}li{margin:4px 0}
+.goals li{list-style:"☑  "}
+pre{background:var(--code);border:1px solid var(--line);padding:14px;overflow-x:auto;font-size:13px;line-height:1.55;border-radius:8px;margin:12px 0;max-height:72vh}
+button,select,input{font:inherit;color:var(--ink);background:var(--panel);border:1.5px solid var(--ink);padding:5px 12px;border-radius:3px}
+button{cursor:pointer;font-weight:500}button:hover{background:var(--hl)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.ctl label{font-size:15px;color:var(--muted)}
+.stream{display:flex;flex-wrap:wrap;gap:0;margin:12px 0}
+.c{width:30px;height:34px;display:grid;place-items:center;font:500 15px "Fira Code",monospace;border:1px solid var(--line);margin:0 -1px -1px 0;color:var(--muted)}
+.c.bk{border-left:3px solid var(--ink)}
+.c.done{background:var(--code);color:var(--ink)}
+.c.cur{background:var(--hl);color:var(--ink);border-color:var(--ink);font-weight:700}
+.stats{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:15px;margin:8px 0}
+.stats b{font-family:"Fira Code",monospace}
+.log{min-height:3.2em;border-left:4px solid var(--blue);padding:4px 10px;margin:10px 0;font-size:15px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:5px 10px;text-align:left}
+td.n,th.n{text-align:right;font-family:"Fira Code",monospace}
+tr.risk td{background:color-mix(in srgb,var(--red) 14%,transparent)}
+tr.fq td:first-child{font-weight:700;color:var(--ok)}
+.chip{display:inline-block;font:14px "Fira Code",monospace;border:1.5px solid var(--red);color:var(--red);text-decoration:line-through;padding:0 7px;margin:2px 3px 2px 0;border-radius:3px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px}
+.res{background:var(--code);padding:8px 12px;border-radius:3px}.res span{display:block;font-size:13px;color:var(--muted)}.res b{font:500 16px "Fira Code",monospace}
+svg text{fill:var(--ink);font:12px "Fira Sans",sans-serif}
+svg .ax{stroke:var(--ink)}svg .gl{stroke:var(--grid)}
+.l-ex{stroke:var(--muted)}.l-th{stroke:var(--blue)}.l-cm{stroke:var(--ok)}
+.fm{font-family:"Fira Code",monospace;font-size:15px;line-height:1.8}
+.app{display:grid;gap:10px}.app div{border-left:4px solid var(--blue);padding:2px 12px}.app b{display:block}
+.foot{margin-top:40px;color:var(--muted);font-size:14px;padding-top:16px;border-top:1px solid var(--line)}
+.section-intro{color:var(--muted);font-size:15px;margin-top:-4px}
+.callout{border-left:4px solid var(--blue);background:#f5f8ff;padding:12px 15px;margin:16px 0;border-radius:0 8px 8px 0}
+.callout.warn{border-left-color:var(--red);background:#fff8f7}
+.nav{display:flex;flex-wrap:wrap;gap:6px;margin:18px 0 28px}
+.nav a{font-size:13px;text-decoration:none;color:var(--blue);border:1px solid var(--line);padding:5px 9px;border-radius:20px}
+.nav a:hover{background:var(--hl)}
+section{scroll-margin-top:12px}
+@media (max-width:560px){main{padding:24px 14px 56px 30px}main::before{left:12px}.c{width:26px}h2{margin-top:36px}table{font-size:13px}th,td{padding:5px 7px}.nav{gap:5px}.nav a{font-size:12px}}
+.aula{border:1.5px dashed var(--blue);padding:10px 12px;margin-bottom:12px;border-radius:4px}
+.aula label{font-size:14px;margin-left:10px;color:var(--muted)}
+.prog{height:6px;background:var(--code);margin:10px 0 8px}.prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .6s}
+.cap{min-height:3.6em;font-size:16px}
+.bar{display:flex;height:14px;min-width:100px;background:var(--code)}.bar i{background:var(--blue);transition:width .5s}.bar u{background:repeating-linear-gradient(45deg,var(--red) 0 3px,transparent 3px 6px);transition:width .5s}
+details{margin:10px 0}summary{cursor:pointer;font-weight:500}
+.ok{color:var(--ok);font-weight:700}
+  </style>
+ </head>
+ <body>
+  <main>
+   <h1>
+    Lossy Counting
+   </h1>
+   <p class="sub">
+    Itens frequentes em streams com mem&oacute;ria limitada. Trabalho de Estruturas de Dados, Engenharia de Computa&ccedil;&atilde;o, UEPG. Inclui simula&ccedil;&atilde;o interativa, implementa&ccedil;&atilde;o em C, testes, an&aacute;lise de complexidade e compara&ccedil;&atilde;o com algoritmos relacionados.
+   </p>
+   <nav class="nav" aria-label="Navegação pelas seções"><a href="#problema">Problema</a><a href="#funcionamento">Funcionamento</a><a href="#simulacao">Simula&ccedil;&atilde;o</a><a href="#garantias">Garantias</a><a href="#complexidade">Complexidade</a><a href="#implementacao">C</a><a href="#comparacao">Compara&ccedil;&atilde;o</a><a href="#aplicacoes">Aplica&ccedil;&otilde;es</a></nav>
+   <h2 id="problema">
+    O problema
+   </h2>
+   <p>
+    Imagine um servidor que recebe milh&otilde;es de requisi&ccedil;&otilde;es por minuto e voc&ecirc; quer saber
+    <span class="hl">
+     quais URLs aparecem mais
+    </span>
+    . Guardar um contador para cada URL diferente estoura a mem&oacute;ria. S&oacute; d&aacute; para ler cada item uma vez e n&atilde;o d&aacute; para voltar atr&aacute;s. Isso &eacute; um
+    <b>
+     stream
+    </b>
+    .
+   </p>
+   <p>
+    O Lossy Counting (Manku e Motwani, 2002) guarda s&oacute; os itens que
+    <i>
+     podem
+    </i>
+    ser frequentes e joga fora os outros de tempos em tempos, aceitando um erro pequeno e controlado.
+   </p>
+   <div class="box">
+    <b>
+     Objetivos de aprendizagem
+    </b>
+    <ul class="goals">
+     <li>
+      Entender algoritmos de streaming
+     </li>
+     <li>
+      Implementar contagem aproximada com garantia de erro
+     </li>
+     <li>
+      Entender o trade-off mem&oacute;ria vs. precis&atilde;o
+     </li>
+     <li>
+      Calcular os limites de erro (&epsilon;)
+     </li>
+     <li>
+      Comparar com o Count-Min Sketch
+     </li>
+    </ul>
+   </div>
+   <h2 id="funcionamento">
+    Como funciona: janelas (buckets)
+   </h2>
+   <p>
+    O stream &eacute; dividido em buckets de largura
+    <code>
+     w = &lceil;1/&epsilon;&rceil;
+    </code>
+    . Se
+    <code>
+     N
+    </code>
+    itens j&aacute; chegaram, o bucket atual &eacute;
+    <code>
+     b = &lceil;N/w&rceil;
+    </code>
+    . Mantemos uma estrutura
+    <code>
+     D
+    </code>
+    com entradas
+    <code>
+     (item, f, &Delta;)
+    </code>
+    :
+   </p>
+   <ul>
+    <li>
+     <code>
+      f
+     </code>
+     : quantas vezes contamos o item desde que ele entrou em D.
+    </li>
+    <li>
+     <code>
+      &Delta;
+     </code>
+     : o m&aacute;ximo de ocorr&ecirc;ncias que podemos ter perdido antes de ele entrar. Vale
+     <code>
+      b &minus; 1
+     </code>
+     na entrada.
+    </li>
+   </ul>
+   <div class="box fm">
+    Para cada item
+    <b>
+     e
+    </b>
+    que chega:
+    <br/>
+    &nbsp;&nbsp;se e &isin; D: f(e)++
+    <br/>
+    &nbsp;&nbsp;sen&atilde;o: insere (e, 1, b&minus;1)
+    <br/>
+    No fim de cada bucket (N mod w = 0):
+    <br/>
+    &nbsp;&nbsp;
+    <span style="color:var(--red)">
+     remove toda entrada com f + &Delta; &le; b
+    </span>
+    &nbsp;&larr; pruning
+    <br/>
+    Consulta com suporte s: devolve itens com
+    <b>
+     f &ge; (s &minus; &epsilon;)&middot;N
+    </b>
+   </div>
+   <h2 id="simulacao">
+    Simula&ccedil;&atilde;o do stream
+   </h2>
+   <p>
+    Passe item por item. A linha grossa separa os buckets. Linhas em vermelho t&ecirc;m
+    <code>
+     f + &Delta; &le; b
+    </code>
+    , ent&atilde;o seriam podadas se o bucket acabasse agora. A coluna &ldquo;real&rdquo; &eacute; a contagem exata, s&oacute; para conferir o erro.
+   </p>
+   <div class="box">
+    <div class="aula">
+     <button id="bAula">
+      ▶ Assistir aula (&asymp; 1 min)
+     </button>
+     <label>
+      <input id="voz" type="checkbox"/>
+      narra&ccedil;&atilde;o por voz
+     </label>
+     <div class="prog">
+      <i id="progI">
+      </i>
+     </div>
+     <div class="cap" id="cap">
+      A aula roda a simula&ccedil;&atilde;o sozinha, com legendas. Tamb&eacute;m d&aacute; para controlar tudo &agrave; m&atilde;o logo abaixo.
+     </div>
+    </div>
+    <div class="ctl">
+     <label>
+      &epsilon;
+      <select id="eps">
+       <option value="0.25">
+        0,25 (w=4)
+       </option>
+       <option selected="" value="0.2">
+        0,2 (w=5)
+       </option>
+       <option value="0.1">
+        0,1 (w=10)
+       </option>
+      </select>
+     </label>
+     <button id="bStep">
+      Passo
+     </button>
+     <button id="bPlay">
+      Rodar
+     </button>
+     <button id="bReset">
+      Reiniciar
+     </button>
+     <button id="bNew">
+      Novo stream
+     </button>
+     <label>
+      s = 0,3
+     </label>
+    </div>
+    <div aria-label="stream de entrada" class="stream" id="stream">
+    </div>
+    <div class="stats" id="stats">
+    </div>
+    <div aria-live="polite" class="log" id="log">
+    </div>
+    <div class="tw">
+     <table>
+      <thead>
+       <tr>
+        <th>
+         item
+        </th>
+        <th class="n">
+         f
+        </th>
+        <th class="n">
+         &Delta;
+        </th>
+        <th class="n">
+         f+&Delta;
+        </th>
+        <th class="n">
+         real
+        </th>
+        <th>
+         f (azul) e &Delta; (listrado)
+        </th>
+        <th>
+         situa&ccedil;&atilde;o
+        </th>
+       </tr>
+      </thead>
+      <tbody id="tb">
+      </tbody>
+     </table>
+    </div>
+    <p style="font-size:14px;margin-bottom:0">
+     Itens podados at&eacute; agora:
+     <span id="pr">
+     </span>
+    </p>
+   </div>
+   <details>
+    <summary>
+     Roteiro para gravar um v&iacute;deo de verdade (&asymp; 4 min)
+    </summary>
+    <ul>
+     <li>
+      0:00 Problema: um servidor, milh&otilde;es de URLs, mem&oacute;ria limitada. Mostre a contagem exata estourando.
+     </li>
+     <li>
+      0:40 Buckets: desenhe w = &lceil;1/&epsilon;&rceil; e as entradas (item, f, &Delta;).
+     </li>
+     <li>
+      1:30 Capture a tela da simula&ccedil;&atilde;o acima com &epsilon; = 0,2, passo a passo, narrando cada poda.
+     </li>
+     <li>
+      2:30 Garantias e complexidade: f &le; real &le; f + &epsilon;N e |D| &le; (1/&epsilon;)(ln &epsilon;N + 1).
+     </li>
+     <li>
+      3:15 Rode
+      <code>
+       ./lossy --teste
+      </code>
+      no terminal e mostre o gr&aacute;fico de mem&oacute;ria.
+     </li>
+     <li>
+      3:45 Compara&ccedil;&atilde;o com Space-Saving e Count-Min, e uma aplica&ccedil;&atilde;o real.
+     </li>
+    </ul>
+   </details>
+   <p>
+    Em verde est&atilde;o os itens que passam no crit&eacute;rio
+    <code>
+     f &ge; (s &minus; &epsilon;)N
+    </code>
+    . Repare que o valor de
+    <code>
+     f
+    </code>
+    nunca passa do real, e que o real nunca passa de
+    <code>
+     f + &Delta;
+    </code>
+    .
+   </p>
+   <h2 id="garantias">
+    Garantias de erro (&epsilon;, &delta;)
+   </h2>
+   <div class="box fm">
+    f(e) &le; f_real(e) &le; f(e) + &epsilon;&middot;N &nbsp;&nbsp;(sempre subestima)
+    <br/>
+    Sem falsos negativos: todo item com f_real &ge; s&middot;N &eacute; devolvido
+    <br/>
+    Falsos positivos: s&oacute; itens com f_real &ge; (s &minus; &epsilon;)&middot;N
+    <br/>
+    Espa&ccedil;o: O((1/&epsilon;)&middot;log(&epsilon;N)) entradas (limite assint&oacute;tico)
+   </div>
+   <p>
+    E o &delta;? O Lossy Counting &eacute;
+    <b>
+     determin&iacute;stico
+    </b>
+    , ent&atilde;o a probabilidade de falha &eacute; &delta; = 0. J&aacute; o Count-Min Sketch usa hash e s&oacute; garante o erro com probabilidade 1 &minus; &delta;. A calculadora abaixo mostra os dois lados.
+   </p>
+   <div class="box">
+    <div class="ctl">
+     <label>
+      &epsilon;
+      <input id="cE" max="0.5" min="0.00001" step="0.0005" style="width:100px" type="number" value="0.001"/>
+     </label>
+     <label>
+      &delta;
+      <input id="cD" max="0.5" min="0.000001" step="0.005" style="width:90px" type="number" value="0.01"/>
+     </label>
+     <label>
+      N
+      <input id="cN" min="1000" step="1000000" style="width:150px" type="number" value="1000000000"/>
+     </label>
+    </div>
+    <div class="grid2" id="calc">
+    </div>
+   </div>
+   <h2 id="complexidade">
+    An&aacute;lise de complexidade
+   </h2>
+   <div class="box tw">
+    <table>
+     <thead>
+      <tr>
+       <th>
+        Opera&ccedil;&atilde;o
+       </th>
+       <th>
+        Custo
+       </th>
+       <th>
+        Por qu&ecirc;
+       </th>
+      </tr>
+     </thead>
+     <tbody>
+      <tr>
+       <td>
+        Atualizar (meu c&oacute;digo: busca linear)
+       </td>
+       <td>
+        O(|D|)
+       </td>
+       <td>
+        percorre a tabela D inteira para achar o item
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Atualizar (com tabela hash)
+       </td>
+       <td>
+        O(1) esperado
+       </td>
+       <td>
+        melhoria poss&iacute;vel, que n&atilde;o implementei
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Poda
+       </td>
+       <td>
+        O(|D|) por bucket, amortizado O(log &epsilon;N) por item
+       </td>
+       <td>
+        roda a cada w itens, e |D|/w &le; ln(&epsilon;N) + 1
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Consulta
+       </td>
+       <td>
+        O(|D| + k&sup2;)
+       </td>
+       <td>
+        varre D e usa Bubble Sort nos k itens (pior caso quadr&aacute;tico)
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Espa&ccedil;o
+       </td>
+       <td>
+        O((1/&epsilon;)&middot;log &epsilon;N)
+       </td>
+       <td>
+        prova abaixo
+       </td>
+      </tr>
+     </tbody>
+    </table>
+   </div>
+   <h3>
+    Por que o erro &eacute; no m&aacute;ximo &epsilon;N
+   </h3>
+   <p>
+    Um item entra com &Delta; = b &minus; 1, e b &minus; 1 &lt; N/w &le; &epsilon;N. Se ele foi podado no fim de um bucket b&prime;, ent&atilde;o f + &Delta; &le; b&prime; &le; &epsilon;N, ent&atilde;o tinha no m&aacute;ximo &epsilon;N ocorr&ecirc;ncias. Se ainda est&aacute; em D, o real fica entre f e f + &Delta;.
+   </p>
+   <h3>
+    Por que |D| &le; (1/&epsilon;)(ln &epsilon;N + 1)
+   </h3>
+   <p>
+    Seja d
+    <sub>
+     i
+    </sub>
+    o n&uacute;mero de entradas com &Delta; = b &minus; i. Cada uma precisa ter aparecido pelo menos i vezes nos &uacute;ltimos i buckets, sen&atilde;o j&aacute; teria sido podada. Esses buckets t&ecirc;m s&oacute; i&middot;w itens, ent&atilde;o &Sigma;
+    <sub>
+     i&le;j
+    </sub>
+    i&middot;d
+    <sub>
+     i
+    </sub>
+    &le; j&middot;w para todo j. Por indu&ccedil;&atilde;o, &Sigma; d
+    <sub>
+     i
+    </sub>
+    &le; w&middot;(1 + 1/2 + &hellip; + 1/b) = w&middot;H
+    <sub>
+     b
+    </sub>
+    O limite de p&oacute;s-poda &eacute; w&middot;H<sub>B</sub>, com w = &lceil;1/&epsilon;&rceil; e B buckets completos; usando H<sub>B</sub> &le; 1 + ln B, temos O((1/&epsilon;) log(&epsilon;N)). Durante um bucket, at&eacute; w entradas adicionais podem ser inseridas antes da poda. No teste descrito, o pico observado foi 919 entradas; o limite aproximado calculado pelo teste &eacute; cerca de 6.300.
+   </p>
+   <h2>
+    Mem&oacute;ria vs. precis&atilde;o
+   </h2>
+   <p>
+    Rodei o algoritmo aqui no navegador em um stream com N = 200.000 itens, 20.000 valores distintos e distribui&ccedil;&atilde;o bem concentrada. Os pontos s&atilde;o o pico de mem&oacute;ria medido, e a curva azul &eacute; o limite te&oacute;rico. Menor &epsilon; significa mais precis&atilde;o e mais mem&oacute;ria.
+   </p>
+   <div class="box">
+    <svg aria-label="Gr&aacute;fico de mem&oacute;ria em bytes por &epsilon;" id="chart" role="img" viewbox="0 0 680 340" width="100%">
+    </svg>
+    <div id="chartNote" style="font-size:14px;color:var(--muted)">
+    </div>
+   </div>
+   <h2 id="implementacao">
+    Implementa&ccedil;&atilde;o em C
+   </h2>
+   <p>
+    Esta vers&atilde;o did&aacute;tica usa um vetor para D, busca linear e Bubble Sort na ordena&ccedil;&atilde;o final. Isso facilita acompanhar o c&oacute;digo, mas n&atilde;o representa a implementa&ccedil;&atilde;o mais eficiente: a busca custa O(|D|) por item e a ordena&ccedil;&atilde;o custa O(k&sup2;) no pior caso. Uma tabela hash reduziria a busca para O(1) esperado. Portanto, distinguimos as garantias te&oacute;ricas do algoritmo das escolhas de implementa&ccedil;&atilde;o deste programa.
+   </p>
+   <pre><code>// lossy.c
+// Trabalho de Estruturas de Dados - Engenharia de Computacao - UEPG
+// Algoritmo Lossy Counting (Manku e Motwani, 2002)
+//
+// Compilar: gcc lossy.c -o lossy -lm
+// Rodar:    ./lossy          (stream simulado)
+//           ./lossy teste    (testes com assert)
+
+#include &lt;stdio.h&gt;
+#include &lt;stdlib.h&gt;
+#include &lt;string.h&gt;
+#include &lt;math.h&gt;
+#include &lt;assert.h&gt;
+
+#define MAX_ENTRADAS 20000   // tamanho maximo da tabela D
+#define MAX_ITENS 10000      // itens distintos que o stream simulado pode gerar
+
+typedef struct {
+    int item;
+    long freq;    // f: quantas vezes o item apareceu desde que entrou na tabela
+    long delta;   // erro maximo: quantas ocorrencias podem ter sido perdidas
+} Entrada;
+
+Entrada tabela[MAX_ENTRADAS];   // estrutura D do artigo
+int qtd = 0;                    // quantas entradas estao em uso
+int pico = 0;                   // maior valor que qtd ja teve (memoria maxima)
+long N = 0;                     // total de itens lidos ate agora
+long largura;                   // w = ceil(1/epsilon), tamanho de cada balde (bucket)
+double epsilon;
+
+// zera tudo para comecar um stream novo
+void inicializa(double eps) {
+    epsilon = eps;
+    largura = (long) ceil(1.0 / eps);
+    qtd = 0;
+    pico = 0;
+    N = 0;
+}
+
+// procura o item na tabela, devolve a posicao ou -1 se nao achar
+int procura(int item) {
+    for (int i = 0; i &lt; qtd; i++) {
+        if (tabela[i].item == item) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// pruning: tira da tabela quem tem freq + delta &lt;= balde
+void poda(long balde) {
+    int j = 0;   // posicao onde o proximo sobrevivente vai ficar
+    for (int i = 0; i &lt; qtd; i++) {
+        if (tabela[i].freq + tabela[i].delta &gt; balde) {
+            tabela[j] = tabela[i];
+            j++;
+        }
+    }
+    qtd = j;
+}
+
+// le um item do stream
+void processa(int item) {
+    N++;
+    long balde = (long) ceil((double) N / largura);   // balde atual
+
+    int pos = procura(item);
+    if (pos != -1) {
+        tabela[pos].freq++;               // ja estava na tabela
+    } else {
+        if (qtd == MAX_ENTRADAS) {
+            printf("Erro: tabela cheia\n");
+            exit(1);
+        }
+        tabela[qtd].item = item;          // item novo
+        tabela[qtd].freq = 1;
+        tabela[qtd].delta = balde - 1;
+        qtd++;
+        if (qtd &gt; pico) {
+            pico = qtd;
+        }
+    }
+
+    if (N % largura == 0) {               // acabou o balde
+        poda(balde);
+    }
+}
+
+// ordena a tabela por freq (bubble sort, do maior para o menor)
+void ordena() {
+    for (int i = 0; i &lt; qtd - 1; i++) {
+        for (int j = 0; j &lt; qtd - 1 - i; j++) {
+            if (tabela[j].freq &lt; tabela[j + 1].freq) {
+                Entrada aux = tabela[j];
+                tabela[j] = tabela[j + 1];
+                tabela[j + 1] = aux;
+            }
+        }
+    }
+}
+
+// ---------- stream simulado ----------
+
+long real[MAX_ITENS];   // contagem exata, so para comparar com o resultado
+
+// gera item com distribuicao enviesada: poucos itens aparecem muito
+int gera_item() {
+    double u = rand() / (RAND_MAX + 1.0);
+    return (int) (pow(u, 3.0) * MAX_ITENS);
+}
+
+// roda o stream inteiro com N itens
+void roda_stream(long total, double eps) {
+    memset(real, 0, sizeof(real));
+    inicializa(eps);
+    for (long t = 0; t &lt; total; t++) {
+        int x = gera_item();
+        real[x]++;
+        processa(x);
+    }
+}
+
+void demo() {
+    double eps = 0.001, s = 0.01;
+    srand(42);
+    roda_stream(1000000, eps);
+
+    int distintos = 0;
+    for (int i = 0; i &lt; MAX_ITENS; i++) {
+        if (real[i] &gt; 0) distintos++;
+    }
+    printf("N=%ld  w=%ld  pico=%d entradas (%.1f KB)  distintos=%d\n",
+           N, largura, pico, pico * sizeof(Entrada) / 1024.0, distintos);
+
+    ordena();
+    printf("itens com frequencia &gt;= %.0f%%:\n", s * 100);
+    printf("  item        f     real   f+eps*N\n");
+    for (int i = 0; i &lt; qtd; i++) {
+        if (tabela[i].freq &gt;= (s - eps) * N) {
+            printf("  %4d %9ld %8ld %9.0f\n", tabela[i].item, tabela[i].freq,
+                   real[tabela[i].item], tabela[i].freq + eps * N);
+        }
+    }
+}
+
+// ---------- testes ----------
+
+// eps = 0.5 -&gt; w = 2. Stream: a b | a   (| e o fim do balde)
+void teste1() {
+    inicializa(0.5);
+    processa('a');
+    processa('b');
+    assert(qtd == 0);       // fim do balde 1: f+delta = 1 &lt;= 1, os dois saem
+    processa('a');          // balde 2: entra como (a, 1, 1)
+    assert(qtd == 1);
+    assert(tabela[0].freq == 1 &amp;&amp; tabela[0].delta == 1);
+    printf("teste1 OK (poda e delta)\n");
+}
+
+// eps = 0.25 -&gt; w = 4. Stream: a a a b | a a a b. O 'a' nunca pode sair.
+void teste2() {
+    char *s = "aaabaaab";
+    inicializa(0.25);
+    for (int i = 0; s[i] != '\0'; i++) {
+        processa(s[i]);
+    }
+    assert(qtd == 1);
+    assert(tabela[0].item == 'a' &amp;&amp; tabela[0].freq == 6);
+    printf("teste2 OK (item frequente sobrevive)\n");
+}
+
+// confere as garantias do artigo num stream de 200 mil itens
+void teste3() {
+    long total = 200000;
+    double eps = 0.001, s = 0.01;
+    srand(7);
+    roda_stream(total, eps);
+
+    for (int x = 0; x &lt; MAX_ITENS; x++) {
+        int pos = procura(x);
+        if (pos != -1) {
+            assert(tabela[pos].freq &lt;= real[x]);                  // nunca superestima
+            assert(real[x] &lt;= tabela[pos].freq + eps * total);    // erro &lt;= eps*N
+        } else {
+            assert(real[x] &lt;= eps * total);                       // foi podado, entao era raro
+        }
+        if (real[x] &gt;= s * total) {                               // sem falso negativo
+            assert(pos != -1);
+            assert(tabela[pos].freq &gt;= (s - eps) * total);
+        }
+    }
+
+    double limite = (1.0 / eps) * (log(eps * total) + 1.0);
+    printf("  pico medido = %d entradas, limite teorico ~ %.0f\n", pico, limite);
+    assert(pico &lt;= limite);
+    printf("teste3 OK (garantias do artigo)\n");
+}
+
+int main(int argc, char *argv[]) {
+    if (argc &gt; 1 &amp;&amp; strcmp(argv[1], "teste") == 0) {
+        teste1();
+        teste2();
+        teste3();
+        printf("todos os testes passaram\n");
+    } else {
+        demo();
+    }
+    return 0;
+}
+</code></pre>
+   <h3>
+    Testes
+   </h3>
+   <p>
+    Compila com
+    <code>
+     -Wall -Wextra
+    </code>
+    sem avisos, e os testes tamb&eacute;m passaram com AddressSanitizer. O teste 1 confere a poda e o &Delta; numa conta feita &agrave; m&atilde;o, o teste 2 confere que um item frequente sobrevive, e o teste 3 confere as garantias do artigo (f &le; real &le; f + &epsilon;N, sem falsos negativos e limite de mem&oacute;ria) em um stream de 200 mil itens.
+   </p>
+   <pre><code>$ ./lossy teste
+teste1 OK (poda e delta)
+teste2 OK (item frequente sobrevive)
+  pico medido = 919 entradas, limite teorico ~ 6298
+teste3 OK (garantias do artigo)
+todos os testes passaram
+
+$ ./lossy
+N=1000000  w=1000  pico=924 entradas (21.7 KB)  distintos=10000
+itens com frequencia &gt;= 1%:
+  item        f     real   f+eps*N
+     0     46546    46546     47546
+     1     11984    11984     12984
+</code></pre>
+   <h2 id="comparacao">
+    Compara&ccedil;&atilde;o com estruturas similares
+   </h2>
+   <div class="box tw">
+    <table style="font-size:14px">
+     <thead>
+      <tr>
+       <th>
+       </th>
+       <th>
+        Exata (hash)
+       </th>
+       <th>
+        Lossy Counting
+       </th>
+       <th>
+        Misra-Gries
+       </th>
+       <th>
+        Space-Saving
+       </th>
+       <th>
+        Count-Min
+       </th>
+      </tr>
+     </thead>
+     <tbody>
+      <tr>
+       <td>
+        Mem&oacute;ria
+       </td>
+       <td>
+        O(distintos)
+       </td>
+       <td>
+        O((1/&epsilon;)&middot;log &epsilon;N)
+       </td>
+       <td>
+        O(1/&epsilon;) fixa
+       </td>
+       <td>
+        O(1/&epsilon;) fixa
+       </td>
+       <td>
+        O((1/&epsilon;)&middot;ln(1/&delta;)) fixa
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Tempo por item
+       </td>
+       <td>
+        O(1)
+       </td>
+       <td>
+        O(1) esperado + poda amortizada
+       </td>
+       <td>
+        O(1) amortizado
+       </td>
+       <td>
+        O(1) com stream-summary
+       </td>
+       <td>
+        O(ln(1/&delta;))
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Erro
+       </td>
+       <td>
+        0
+       </td>
+       <td>
+        subestima at&eacute; &epsilon;N
+       </td>
+       <td>
+        subestima at&eacute; &epsilon;N
+       </td>
+       <td>
+        superestima at&eacute; &epsilon;N
+       </td>
+       <td>
+        superestima at&eacute; &epsilon;N
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Garantia
+       </td>
+       <td>
+        exata
+       </td>
+       <td>
+        determin&iacute;stica
+       </td>
+       <td>
+        determin&iacute;stica
+       </td>
+       <td>
+        determin&iacute;stica
+       </td>
+       <td>
+        probabil&iacute;stica (1 &minus; &delta;)
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Guarda os itens?
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        n&atilde;o
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Remo&ccedil;&otilde;es
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        n&atilde;o
+       </td>
+       <td>
+        n&atilde;o
+       </td>
+       <td>
+        n&atilde;o
+       </td>
+       <td>
+        sim
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Juntar streams
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        sem m&eacute;todo padr&atilde;o
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        sim
+       </td>
+       <td>
+        soma as tabelas
+       </td>
+      </tr>
+      <tr>
+       <td>
+        Quando usar
+       </td>
+       <td>
+        poucos distintos
+       </td>
+       <td>
+        &epsilon; como &uacute;nico par&acirc;metro
+       </td>
+       <td>
+        mem&oacute;ria estritamente fixa
+       </td>
+       <td>
+        top-k em produ&ccedil;&atilde;o
+       </td>
+       <td>
+        muitos fluxos, merge, remo&ccedil;&otilde;es
+       </td>
+      </tr>
+     </tbody>
+    </table>
+   </div>
+   <p>
+    Em resumo: o Lossy Counting &eacute; &oacute;timo para aprender e tem uma interface simples, mas sua mem&oacute;ria cresce com log N. Misra-Gries e Space-Saving usam mem&oacute;ria fixa, e o Space-Saving costuma ser a escolha para top-k. O Count-Min vale quando &eacute; preciso juntar sketches ou aceitar remo&ccedil;&otilde;es.
+   </p>
+   <h2 id="aplicacoes">
+    Aplica&ccedil;&otilde;es reais com n&uacute;meros
+   </h2>
+   <p>
+    Os valores abaixo s&atilde;o estimativas de mem&oacute;ria usando o limite conservador (1/&epsilon;)&middot;(1 + ln(&epsilon;N)) e uma hip&oacute;tese de 24 bytes por entrada. S&atilde;o cen&aacute;rios ilustrativos com par&acirc;metros escolhidos, n&atilde;o medi&ccedil;&otilde;es de sistemas reais; o espa&ccedil;o efetivo depende da representa&ccedil;&atilde;o, do alinhamento e do overhead da estrutura.
+   </p>
+   <div class="app">
+    <div>
+     <b>
+      Logs de servidor web
+     </b>
+     100 milh&otilde;es de requisi&ccedil;&otilde;es por dia e &epsilon; = 0,0001: no m&aacute;ximo aproximado &asymp; 102 mil entradas (&asymp; 2,4 MB). Uma contagem exata de 5 milh&otilde;es de URLs distintas ocuparia &asymp; 120 MB s&oacute; nas entradas. Alerta para qualquer URL com mais de 1% do tr&aacute;fego.
+    </div>
+    <div>
+     <b>
+      Detec&ccedil;&atilde;o de fraude
+     </b>
+     1 milh&atilde;o de transa&ccedil;&otilde;es por hora e &epsilon; = 0,001: no m&aacute;ximo aproximado &asymp; 7,9 mil entradas. Um cart&atilde;o ou dispositivo que concentra mais de 1% das transa&ccedil;&otilde;es da janela aparece na lista.
+    </div>
+    <div>
+     <b>
+      Trending topics
+     </b>
+     10 milh&otilde;es de hashtags por hora e &epsilon; = 0,0001: no m&aacute;ximo aproximado &asymp; 79 mil entradas, e as hashtags que dominam a hora sobrevivem &agrave;s podas.
+    </div>
+    <div>
+     <b>
+      Monitoramento de rede
+     </b>
+     1 bilh&atilde;o de pacotes e &epsilon; = 0,00001: no m&aacute;ximo aproximado &asymp; 1,02 milh&atilde;o de entradas (&asymp; 24,5 MB) para achar os IPs que ocupam a maior parte da banda (heavy hitters, &uacute;til contra DDoS).
+    </div>
+    <div>
+     <b>
+      E-commerce
+     </b>
+     5 milh&otilde;es de pedidos na Black Friday e &epsilon; = 0,001: no m&aacute;ximo aproximado &asymp; 9,5 mil entradas para manter os produtos mais vendidos em tempo real.
+    </div>
+   </div>
+   <h3>
+    Teste voc&ecirc; mesmo
+   </h3>
+   <p>
+    Gera 100 mil eventos com 60% do tr&aacute;fego em 8 itens populares e o resto numa cauda de 20 mil itens, e roda o Lossy Counting com &epsilon; = 0,001.
+   </p>
+   <div class="box">
+    <div class="ctl">
+     <label>
+      Cen&aacute;rio
+      <select id="cen">
+       <option value="url">
+        Logs: URLs
+       </option>
+       <option value="loja">
+        E-commerce: produtos
+       </option>
+       <option value="rede">
+        Rede: IPs de origem
+       </option>
+      </select>
+     </label>
+     <button id="bDemo">
+      Rodar com 100 mil eventos
+     </button>
+    </div>
+    <div aria-live="polite" id="demoOut">
+    </div>
+   </div>
+   <p class="foot">
+    Refer&ecirc;ncia: G. S. Manku e R. Motwani, &ldquo;Approximate Frequency Counts over Data Streams&rdquo;, VLDB 2002. Cormode e Muthukrishnan, &ldquo;An Improved Data Stream Summary: The Count-Min Sketch&rdquo;, 2005.
+   </p>
+  </main>
+  <script>
+   const $=s=>document.querySelector(s);
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+/* ---------- simulação ---------- */
+const S_SUP=0.3;let seed=7,S=[],w,st,timer=null;
+const eps=()=>parseFloat($('#eps').value);
+function gen(){const r=rng(seed);S=Array.from({length:40},()=>String.fromCharCode(97+Math.floor(Math.pow(r(),2.2)*10)))}
+function reset(){stop();w=Math.ceil(1/eps()-1e-9);st={i:0,D:new Map(),pr:[],log:'Pronto. Aperte “Passo” para ler o primeiro item.'};render()}
+function step(){
+ if(st.i>=S.length){stop();st.log+=' Stream terminado.';render();return}
+ const e=S[st.i++],N=st.i,b=Math.ceil(N/w);let m;
+ if(st.D.has(e)){st.D.get(e).f++;m=`Chegou “${e}”: já está em D, então f++.`}
+ else{st.D.set(e,{f:1,d:b-1});m=`Chegou “${e}”: é novo, entra com f=1 e Δ=${b-1}.`}
+ if(N%w===0){const rem=[];for(const[k,v]of st.D)if(v.f+v.d<=b){rem.push(k);st.D.delete(k)}
+  st.pr.push(...rem);m+=` Fim do bucket ${b}: ${rem.length?'podados '+rem.join(', ')+' (f+Δ ≤ '+b+')':'nenhum item podado'}.`}
+ st.log=m;render()}
+function stop(){if(timer){clearInterval(timer);timer=null}$('#bPlay').textContent='Rodar'}
+function render(){
+ const N=st.i,b=Math.max(1,Math.ceil(N/w));
+ $('#stream').innerHTML=S.map((x,i)=>`<div class="c${i%w===0?' bk':''}${i<N-1?' done':''}${i===N-1?' cur':''}">${x}</div>`).join('');
+ $('#stats').innerHTML=`<span>N = <b>${N}</b></span><span>w = <b>${w}</b></span><span>bucket b = <b>${b}</b></span><span>|D| = <b>${st.D.size}</b></span><span>erro máx εN = <b>${(eps()*N).toFixed(1)}</b></span>`;
+ $('#log').textContent=st.log;
+ const real={};S.slice(0,N).forEach(x=>real[x]=(real[x]||0)+1);
+ const rows=[...st.D].sort((a,c)=>c[1].f-a[1].f||a[0].localeCompare(c[0]));const mx=Math.max(1,...rows.map(([k,v])=>v.f+v.d));
+ $('#tb').innerHTML=rows.map(([k,v])=>{const fq=v.f>=(S_SUP-eps())*N&&N>0,rk=v.f+v.d<=b;
+  return `<tr class="${rk?'risk':''} ${fq?'fq':''}"><td>${k}</td><td class="n">${v.f}</td><td class="n">${v.d}</td><td class="n">${v.f+v.d}</td><td class="n">${real[k]}</td><td><div class="bar"><i style="width:${v.f/mx*100}%"></i><u style="width:${v.d/mx*100}%"></u></div></td><td>${fq?'frequente (candidato)':rk?'risco de poda':'mantido'}</td></tr>`}).join('')||'<tr><td colspan="7">D está vazio.</td></tr>';
+ $('#pr').innerHTML=st.pr.length?st.pr.map(x=>`<span class="chip">${x}</span>`).join(''):'nenhum';
+}
+$('#bStep').onclick=()=>{stop();step()};
+$('#bPlay').onclick=()=>{if(timer){stop();return}$('#bPlay').textContent='Pausar';timer=setInterval(step,550)};
+$('#bReset').onclick=reset;$('#bNew').onclick=()=>{seed=Math.floor(Math.random()*1e6);gen();reset()};
+$('#eps').onchange=reset;
+/* ---------- calculadora ---------- */
+const fmtB=x=>x<1024?x.toFixed(0)+' B':x<1048576?(x/1024).toFixed(1)+' KB':x<1073741824?(x/1048576).toFixed(1)+' MB':(x/1073741824).toFixed(2)+' GB';
+const fmtN=x=>Math.round(x).toLocaleString('pt-BR');
+function calc(){
+ const e=+$('#cE').value,d=+$('#cD').value,N=+$('#cN').value;
+ if(!(e>0&&d>0&&N>0)){$('#calc').innerHTML='<div class="res"><span>Valores inválidos</span>Informe ε, δ e N maiores que zero.</div>';return}
+ const W=Math.ceil(1/e),ent=Math.max(1,W*(1+Math.log(Math.max(e*N,1)))),cw=Math.ceil(Math.E/e),cd=Math.ceil(Math.log(1/d));
+ const R=(t,v)=>`<div class="res"><span>${t}</span><b>${v}</b></div>`;
+ $('#calc').innerHTML=R('Largura do bucket w',fmtN(W))+R('Número de buckets',fmtN(Math.ceil(N/W)))+R('Erro máximo εN',fmtN(e*N)+' ocorrências')+
+  R('Lossy: limite aproximado de entradas',fmtN(ent))+R('Lossy: memória (24 B/entrada)',fmtB(ent*24))+R('Lossy: prob. de falha','δ = 0')+
+  R('CMS: tabela d × w',cd+' × '+fmtN(cw))+R('CMS: memória (4 B/contador)',fmtB(cd*cw*4));
+}
+['#cE','#cD','#cN'].forEach(s=>$(s).oninput=calc);
+/* ---------- gráfico ---------- */
+function lossy(stream,e){const W=Math.ceil(1/e),D=new Map();let mx=0;
+ for(let i=0;i<stream.length;i++){const x=stream[i],b=Math.ceil((i+1)/W),v=D.get(x);
+  if(v)v.f++;else D.set(x,{f:1,d:b-1});
+  if(D.size>mx)mx=D.size;
+  if((i+1)%W===0)for(const[k,u]of D)if(u.f+u.d<=b)D.delete(k)}
+ return {mx,D}}
+function chart(){
+ const N=200000,K=20000,r=rng(123),st=new Array(N),seen=new Set();
+ for(let i=0;i<N;i++){const x=Math.floor(Math.pow(r(),3)*K);st[i]=x;seen.add(x)}
+ const E=[0.05,0.02,0.01,0.005,0.002,0.001],B=24,del=0.01;
+ const meas=E.map(e=>lossy(st,e).mx*B),th=E.map(e=>Math.max(1,(1/e)*(1+Math.log(Math.max(e*N,1))))*B),
+  cm=E.map(e=>Math.ceil(Math.E/e)*Math.ceil(Math.log(1/del))*4),ex=seen.size*B;
+ const L=62,R=20,T=16,Bt=48,Wd=680,H=340,ys=[...meas,...th,...cm,ex],y0=Math.log10(Math.min(...ys))-.2,y1=Math.log10(Math.max(...ys))+.2;
+ const X=e=>L+(Math.log10(0.05)-Math.log10(e))/(Math.log10(0.05)-Math.log10(0.001))*(Wd-L-R),Y=v=>T+(y1-Math.log10(v))/(y1-y0)*(H-T-Bt);
+ let s='';
+ for(let p=Math.ceil(y0);p<=Math.floor(y1);p++){s+=`<line class="gl" x1="${L}" x2="${Wd-R}" y1="${Y(10**p)}" y2="${Y(10**p)}"/><text x="${L-6}" y="${Y(10**p)+4}" text-anchor="end">${fmtB(10**p)}</text>`}
+ E.forEach(e=>{s+=`<line class="gl" x1="${X(e)}" x2="${X(e)}" y1="${T}" y2="${H-Bt}"/><text x="${X(e)}" y="${H-Bt+16}" text-anchor="middle">${String(e).replace('.',',')}</text>`});
+ s+=`<line class="ax" x1="${L}" x2="${L}" y1="${T}" y2="${H-Bt}"/><line class="ax" x1="${L}" x2="${Wd-R}" y1="${H-Bt}" y2="${H-Bt}"/>`;
+ s+=`<text x="${(L+Wd-R)/2}" y="${H-Bt+36}" text-anchor="middle">ε (menor ε = mais precisão)</text>`;
+ const line=(a,c,d)=>`<polyline class="${c}" fill="none" stroke-width="2.5" ${d?'stroke-dasharray="6 4"':''} points="${E.map((e,i)=>X(e)+','+Y(a[i])).join(' ')}"/>`;
+ s+=`<line class="l-ex" stroke-width="2.5" stroke-dasharray="2 4" x1="${L}" x2="${Wd-R}" y1="${Y(ex)}" y2="${Y(ex)}"/>`+line(th,'l-th')+line(cm,'l-cm',1);
+ s+=meas.map((m,i)=>`<circle cx="${X(E[i])}" cy="${Y(m)}" r="5" fill="var(--red)"/>`).join('');
+ const lg=[['l-ex','Contagem exata (todos os distintos)'],['l-th','Lossy Counting: limite teórico'],['l-cm','Count-Min Sketch (δ = 0,01)']];
+ lg.forEach((g,i)=>s+=`<line class="${g[0]}" stroke-width="2.5" x1="${L+12}" x2="${L+36}" y1="${T+14+i*16}" y2="${T+14+i*16}"/><text x="${L+42}" y="${T+18+i*16}">${g[1]}</text>`);
+ s+=`<circle cx="${L+24}" cy="${T+14+48}" r="5" fill="var(--red)"/><text x="${L+42}" y="${T+66}">Lossy Counting: pico medido</text>`;
+ $('#chart').innerHTML=s;
+ $('#chartNote').textContent=`Stream de teste: ${fmtN(N)} itens, ${fmtN(seen.size)} valores distintos. Contagem exata: ${fmtB(ex)}. Lossy com ε = 0,001: ${fmtB(meas[5])}.`;
+}
+/* ---------- aula animada ---------- */
+const CENAS=[
+{t:'Um stream chega item por item e não dá para guardar um contador para cada valor. Vamos ver como o Lossy Counting resolve isso, com ε igual a 0,2.',n:0},
+{t:'Com ε = 0,2, cada bucket tem w = 5 itens. Os cinco primeiros formam o bucket 1. Cada item novo entra em D com f igual a 1 e Δ igual a 0.',n:5},
+{t:'Fim do bucket 1. Quem tem f + Δ menor ou igual a 1 foi visto uma única vez e é podado. Os itens riscados abaixo da tabela são os podados.',n:0},
+{t:'No bucket 2, itens que se repetem ganham f. Itens novos entram com Δ igual a 1, porque podem ter aparecido no bucket anterior sem a gente saber.',n:5},
+{t:'Seguindo o stream, os itens realmente frequentes sobrevivem às podas, as barras azuis crescem, e os raros somem. A estrutura D continua pequena.',n:15},
+{t:'Fim do stream. Compare f com a coluna real: f nunca passa do real, e o real nunca passa de f + Δ. O erro máximo é ε vezes N.',n:20},
+{t:'Mais abaixo você vê o mesmo algoritmo em escala maior: a análise de complexidade, o gráfico de memória e o código em C com testes.',n:0}];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));let aulaTok=0,rodando=false;
+function paraAula(){aulaTok++;rodando=false;if(window.speechSynthesis)speechSynthesis.cancel();$('#bAula').textContent='▶ Assistir aula (≈ 1 min)'}
+async function aula(){
+ if(rodando){paraAula();return}
+ const my=++aulaTok;rodando=true;$('#bAula').textContent='■ Parar';
+ $('#eps').value='0.2';seed=7;gen();reset();
+ for(let k=0;k<CENAS.length;k++){const c=CENAS[k];
+  $('#cap').textContent=c.t;$('#progI').style.width=(k/CENAS.length*100)+'%';
+  if($('#voz').checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(c.t);u.lang='pt-BR';speechSynthesis.cancel();speechSynthesis.speak(u)}
+  const t0=Date.now(),dur=Math.max(c.t.length*70,c.n*700);
+  const alvo=st.i+c.n;
+  while(st.i<alvo&&st.i<S.length){await sleep(700);if(my!==aulaTok)return;step()}
+  await sleep(Math.max(0,dur-(Date.now()-t0)));if(my!==aulaTok)return}
+ $('#progI').style.width='100%';rodando=false;$('#bAula').textContent='▶ Assistir aula (≈ 1 min)'}
+$('#bAula').onclick=aula;
+/* ---------- demo concreta ---------- */
+const CEN={url:{h:['/','/login','/api/produtos','/api/carrinho','/static/app.js','/busca','/checkout','/api/pedidos'],t:i=>'/produto/'+i,u:'requisições'},
+loja:{h:['Fone Bluetooth','Capa de celular','Carregador USB-C','Smart TV 50"','Air Fryer','Mouse gamer','Cabo HDMI','Teclado mecânico'],t:i=>'SKU-'+(1000+i),u:'pedidos'},
+rede:{h:['200.17.45.10','187.12.9.33','10.0.0.8','177.54.120.2','201.20.5.77','8.8.8.8','45.33.32.156','191.5.1.1'],t:i=>'189.'+(i>>8)+'.'+(i&255)+'.1',u:'pacotes'}};
+function demoRun(){
+ const c=CEN[$('#cen').value],N=100000,e=0.001,r=rng(Date.now()&0xffffff),H=c.h.length,tot=c.h.reduce((a,_,k)=>a+1/(k+1),0),ev=[],real=new Map();
+ for(let i=0;i<N;i++){let x,u=r();
+  if(u<0.6){let t=u/0.6*tot,k=0;while(k<H-1&&(t-=1/(k+1))>0)k++;x=c.h[k]}else x=c.t(Math.floor(r()*20000));
+  ev.push(x);real.set(x,(real.get(x)||0)+1)}
+ const {mx,D}=lossy(ev,e),rows=[...D].sort((a,b)=>b[1].f-a[1].f).slice(0,10);
+ $('#demoOut').innerHTML=`<p>${fmtN(N)} ${c.u}, ${fmtN(real.size)} itens distintos. O Lossy Counting guardou no máximo <b>${fmtN(mx)}</b> entradas (${(mx/real.size*100).toFixed(1)}% dos distintos): ${fmtB(mx*24)} contra ${fmtB(real.size*24)} da contagem exata.</p>
+ <div class="tw"><table><thead><tr><th>item</th><th class="n">f</th><th class="n">real</th><th class="n">erro</th><th>alerta (s = 5%)</th></tr></thead><tbody>${rows.map(([k,v])=>`<tr><td>${k}</td><td class="n">${v.f}</td><td class="n">${real.get(k)}</td><td class="n">${real.get(k)-v.f}</td><td>${v.f>=(0.05-e)*N?'<span class="ok">frequente</span>':''}</td></tr>`).join('')}</tbody></table></div><p style="font-size:14px">O erro nunca passa de εN = ${e*N}.</p>`}
+$('#bDemo').onclick=demoRun;demoRun();
+gen();reset();calc();chart();
+  </script>
+ </body>
+</html>
